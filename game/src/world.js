@@ -3,7 +3,7 @@ import { TILE, HUD_H, COLS, ROWS, tileCenter, dist } from './config.js';
 
 export function parseLevel(level) {
   const walls = new Set(), crates = new Set(), reeds = new Set(), water = new Set();
-  const seals = [], lanterns = [], stonePiles = [];
+  const seals = [], lanterns = [], stonePiles = [], gates = [];
   let start = tileCenter(1, 1), exit = tileCenter(30, 14), sluice = null, disguise = null;
   const key = (x, y) => x + ',' + y;
   level.map.forEach((rawRow, ty) => {
@@ -27,9 +27,10 @@ export function parseLevel(level) {
       else if (ch === 'D') disguise = { ...c, tx, ty, taken: false };
       else if (ch === 's') stonePiles.push({ ...c, tx, ty, taken: false });
       else if (ch === 'l') lanterns.push({ ...c, tx, ty, lit: true, flicker: tx * 1.3 + ty * 2.1 });
+      else if (ch === 'G') gates.push({ ...c, tx, ty, open: false, progress: 0, tick: 0 });
     });
   });
-  return { walls, crates, reeds, water, seals, lanterns, stonePiles, start, exit, sluice, disguise };
+  return { walls, crates, reeds, water, seals, lanterns, stonePiles, gates, start, exit, sluice, disguise };
 }
 
 export function tileAt(x, y) {
@@ -38,7 +39,17 @@ export function tileAt(x, y) {
 export function isSolid(world, tx, ty) {
   if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
   const k = tx + ',' + ty;
-  return world.walls.has(k) || world.crates.has(k);
+  if (world.walls.has(k) || world.crates.has(k)) return true;
+  return (world.gates || []).some(g => !g.open && g.tx === tx && g.ty === ty);
+}
+export function nearestGate(world, x, y, range) {
+  let best = null, bestD = range;
+  for (const g of world.gates || []) {
+    if (g.open) continue;
+    const d = dist(x, y, g.x, g.y);
+    if (d < bestD) { best = g; bestD = d; }
+  }
+  return best;
 }
 export function isWallOnly(world, tx, ty) {
   if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
@@ -64,6 +75,7 @@ export function hasLineOfSight(world, ax, ay, bx, by, lowCoverBlocks) {
     const t = i / steps;
     const { tx, ty } = tileAt(ax + (bx - ax) * t, ay + (by - ay) * t);
     if (world.walls.has(tx + ',' + ty)) return false;
+    if ((world.gates || []).some(g => !g.open && g.tx === tx && g.ty === ty)) return false;
     if (lowCoverBlocks && world.crates.has(tx + ',' + ty)) return false;
   }
   return true;

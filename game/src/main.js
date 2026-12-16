@@ -1,8 +1,8 @@
 // Qanat Night Watch — game loop, input, campaign flow and ghost scoring.
-// 8 vaults, 6 guard types, cameras, trip-beams and hounds: slip in unseen.
+// 12 nights, 6 guard types, cameras, trip-beams and hounds: slip in unseen.
 import { VIEW_W, VIEW_H, TUNING, PALETTE, clamp, dist, rankForScore, tileCenter } from './config.js';
 import { LEVELS, UPGRADES } from './levels.js';
-import { parseLevel, moveWithCollision, terrainAt, lightAt, nearestLantern, besideCover } from './world.js';
+import { parseLevel, moveWithCollision, terrainAt, lightAt, nearestLantern, besideCover, nearestGate } from './world.js';
 import { makeGuard, updateGuard, hearNoise, guardIntentText } from './guards.js';
 import { Stone, makeCamera, updateCamera, makeLaser, updateLaser, Footprints, playerNoiseRadius } from './systems.js';
 import { drawWorld, drawCone, drawGuard, drawPlayer, drawCamerasAndLasers, drawHud, drawAimLine, label } from './render.js';
@@ -21,7 +21,7 @@ export class Game {
     this.levelIndex = 0;
     this.level = LEVELS[0];
     this.upgrades = new Set();
-    this.campaign = { unlocked: 0, cleared: Array(8).fill(false), ranks: Array(8).fill(''),
+    this.campaign = { unlocked: 0, cleared: Array(12).fill(false), ranks: Array(12).fill(''),
       total: 0, bestTotal: 0, ghosts: 0 };
     try {
       const saved = JSON.parse(localStorage.getItem('qanat-night-watch') || 'null');
@@ -68,6 +68,11 @@ export class Game {
     this.noiseTimer = 0;
     this.heartbeatTimer = 0;
     this.objectiveDone = false;
+    this.gatesPicked = 0;
+    this.patrolShifted = false;
+    this.routeTrail = [];
+    this.routeTimer = 0;
+    this.player.wet = 0;
     this.state = 'play';
     this.fx.callout(VIEW_W / 2, 150, this.level.name.toUpperCase(), PALETTE.gold, true);
     this.fx.callout(VIEW_W / 2, 196, this.level.objective, '#dbe6ff', false);
@@ -88,6 +93,10 @@ export class Game {
     rows.push(['No alarm raised', this.alarmCount === 0 ? 400 : -this.alarmCount * 150]);
     rows.push(['Lanterns doused × ' + this.dousedCount,
       this.dousedCount * (this.upgrades.has('oil') ? 150 : 50)]);
+    if ((this.world.gates || []).length) {
+      rows.push(['Iron gates lockpicked × ' + this.gatesPicked, this.gatesPicked * 200]);
+    }
+    rows.push(['No-kill — every guard unharmed', 300]);
     rows.push(['Stones unspent × ' + this.stones, this.stones * 25]);
     if (finished) rows.push(['Swift exit bonus', Math.max(0, 500 - Math.floor(this.levelTime) * 4)]);
     rows.push(['Times spotted × ' + this.spottedCount, -this.spottedCount * 120]);
@@ -102,13 +111,14 @@ export class Game {
     this.lastReport = {
       rows, total, ghost, time: this.levelTime, seals: this.sealsTaken,
       alarms: this.alarmCount, spotted: this.spottedCount, doused: this.dousedCount,
+      gatesPicked: this.gatesPicked, route: this.routeTrail.slice(),
       stonesLeft: this.stones, rank: rankForScore(total, this.level.par),
       tip: this.loseTip(),
     };
     if (won) {
       this.campaign.cleared[this.levelIndex] = true;
       this.campaign.ranks[this.levelIndex] = this.lastReport.rank.split(' ')[0];
-      this.campaign.unlocked = Math.max(this.campaign.unlocked, Math.min(7, this.levelIndex + 1));
+      this.campaign.unlocked = Math.max(this.campaign.unlocked, Math.min(11, this.levelIndex + 1));
       this.campaign.total += total;
       this.campaign.bestTotal = Math.max(this.campaign.bestTotal, this.campaign.total);
       if (ghost) this.campaign.ghosts = this.campaign.cleared.filter((c, i) => c && this.campaign.ranks[i] === 'S').length;
@@ -137,7 +147,7 @@ export class Game {
     else this.upgrades.add(up.id);
     if (up.id === 'pockets') this.stones += 3;
     sfx.draft();
-    if (this.levelIndex >= 7) { this.state = 'campaign'; return; }
+    if (this.levelIndex >= 11) { this.state = 'campaign'; return; }
     this.startLevel(this.levelIndex + 1);
   }
 
@@ -151,6 +161,17 @@ export class Game {
       g.investigate = { x, y, kind: 'alarm' };
       if (g.state !== 'chase') g.state = 'suspicious';
       g.detect = Math.max(g.detect, 0.6);
+    }
+    // First alarm rewrites the watch: patrols reverse and quicken all night.
+    if (!this.patrolShifted) {
+      this.patrolShifted = true;
+      for (const g of this.guards) {
+        if (g.path && g.path.length > 1) g.path = [...g.path].reverse();
+        g.speedMul = (g.speedMul || 1) * 1.18;
+      }
+      this.fx.callout(VIEW_W / 2, 210,
+        this.upgrades.has('map') ? 'PATROLS SHIFT — routes reversed (your map warned you)'
+          : 'PATROLS SHIFT — every route reversed, watch quickens', PALETTE.amber, true);
     }
   }
 
@@ -215,6 +236,15 @@ export class Game {
         else if (!p.crouching) { sfx.step(false); this.fx.dust(p.x, p.y + 10, 3); }
       }
     }
+    // Canal water soaks your wraps: wet tracks betray you to hounds.
+    if (p.terrain === 'water') p.wet = this.upgrades.has('dry') ? 3 : 9;
+    else p.wet = Math.max(0, (p.wet || 0) - dt);
+    this.routeTimer -= dt;
+    if (this.routeTimer <= 0) {
+      this.routeTimer = 0.4;
+      this.routeTrail.push({ x: p.x, y: p.y });
+      if (this.routeTrail.length > 900) this.routeTrail.shift();
+    }
     const light = lightAt(this.world, p.x, p.y, this.guards);
     p.hidden = (p.crouching && p.terrain === 'reeds')
       || (p.crouching && light < 0.34)
@@ -236,6 +266,29 @@ export class Game {
       lantern.lit = false; this.dousedCount++;
       sfx.douse(); this.fx.burst(lantern.x, lantern.y, '#9fb4dd', 16, 60, 0.8, 3);
       this.fx.callout(lantern.x, lantern.y - 34, 'lantern doused — shadow is safe', '#9fd0ff');
+    }
+    // Lockpicking: hold E at an iron gate. Picks tick — guards can hear.
+    const gate = nearestGate(this.world, p.x, p.y, 66);
+    if (gate) {
+      if (interact) {
+        gate.progress += dt / (this.upgrades.has('pick') ? 1.1 : 2.2);
+        gate.tick -= dt;
+        if (gate.tick <= 0) {
+          gate.tick = 0.55;
+          sfx.step(false);
+          this.fx.ring(gate.x, gate.y, this.upgrades.has('pick') ? 55 : 110, 'rgba(255,180,84,0.55)');
+          for (const g of this.guards) {
+            hearNoise(g, gate.x, gate.y, this.upgrades.has('pick') ? 55 : 110, 'lockpick ticks');
+          }
+        }
+        if (gate.progress >= 1) {
+          gate.open = true; this.gatesPicked++;
+          sfx.sluice(); this.fx.burst(gate.x, gate.y, PALETTE.gold, 22, 110, 0.8, 3);
+          this.fx.callout(gate.x, gate.y - 44, 'GATE PICKED OPEN +200', PALETTE.gold, true);
+        }
+      } else {
+        gate.progress = Math.max(0, gate.progress - dt * 0.3);
+      }
     }
     const sluice = this.world.sluice;
     if (sluice && !sluice.turned) {
@@ -401,7 +454,7 @@ export class Game {
     }
     if (this.state === 'win') {
       if (['1', '2', '3'].includes(k)) this.pickDraft(Number(k) - 1);
-      else if (k === 'enter' && this.levelIndex >= 7) this.state = 'campaign';
+      else if (k === 'enter' && this.levelIndex >= 11) this.state = 'campaign';
       return;
     }
     if (this.state === 'lose') {

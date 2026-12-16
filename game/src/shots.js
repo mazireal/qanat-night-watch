@@ -23,10 +23,10 @@ function poseGuard(game, index, tx, ty, angle, state, detect) {
 export function applyShot(game, name) {
   game.fx.callouts = [];
   if (name === 'campaign') {
-    game.campaign.unlocked = 5;
-    game.campaign.cleared = [true, true, true, true, true, false, false, false];
-    game.campaign.ranks = ['S', 'A', 'S', 'B', 'A', '', '', ''];
-    game.levelIndex = 5;
+    game.campaign.unlocked = 8;
+    game.campaign.cleared = [true,true,true,true,true,true,true,true,false,false,false,false];
+    game.campaign.ranks = ['S','A','S','B','A','S','A','S','','','',''];
+    game.levelIndex = 8;
     game.state = 'campaign';
     game.time = 12.4;
     return;
@@ -41,9 +41,14 @@ export function applyShot(game, name) {
     game.draftChoices = [UPGRADES[4], UPGRADES[7], UPGRADES[8]];
     const rows = game.scoreRows(true);
     const total = rows.reduce((s, [, v]) => s + v, 0);
+    game.gatesPicked = 2;
+    const route = [];
+    for (let i = 0; i <= 40; i++) {
+      route.push({ x: 90 + i * 27, y: 240 + Math.sin(i * 0.55) * 150 + (i % 9) * 9 });
+    }
     game.lastReport = {
       rows, total, ghost: true, time: 96, seals: 1, alarms: 0, spotted: 0,
-      doused: 3, stonesLeft: 2, rank: 'S — GHOST', tip: '',
+      doused: 3, stonesLeft: 2, gatesPicked: 2, route, rank: 'S — GHOST', tip: '',
     };
     game.state = 'win';
     game.fx.callouts = [];
@@ -74,8 +79,8 @@ export function applyShot(game, name) {
     game.state = 'play';
     return;
   }
-  // cover (default): Night 8, the densest mid-mission moment — every system on screen.
-  game.startLevel(7);
+  // cover (default): Night 12 finale, the densest mid-mission moment — every system on screen.
+  game.startLevel(11);
   game.fx.callouts = [];
   game.upgrades = new Set(['soles', 'cloak', 'ears']);
   place(game, 15, 6);
@@ -92,6 +97,15 @@ export function applyShot(game, name) {
   poseGuard(game, 3, 18, 9, -Math.PI / 2, 'search', 0.45);     // runner searching
   poseGuard(game, 4, 29, 6, Math.PI, 'patrol', 0);             // sentry
   poseGuard(game, 5, 27, 11, -Math.PI / 2, 'patrol', 0);       // warden
+  poseGuard(game, 6, 5, 12, 0.6, 'suspicious', 0.4);           // second captain
+  if (game.world.gates[0]) { game.world.gates[0].progress = 0.72; }
+  game.gatesPicked = 1;
+  game.player.wet = 6;
+  for (let i = 0; i < 7; i++) {
+    const c = tileCenter(9 + i, 7);
+    game.footprints.prints.push({ x: c.x, y: c.y + (i % 2 ? 6 : -6), angle: 0, life: 13 - i, wet: true, side: i % 2 });
+  }
+  game.fx.callout(tileCenter(15, 5).x, tileCenter(15, 5).y - 52, 'lockpicking… ticks carry!', '#ffb454');
   if (game.cameras[0]) { game.cameras[0].angle = Math.PI / 2 - 0.55; game.cameras[0].detect = 0.3; }
   if (game.cameras[1]) { game.cameras[1].angle = -Math.PI / 2 + 0.6; }
   if (game.cameras[2]) { game.cameras[2].angle = Math.PI + 0.35; }
@@ -103,7 +117,7 @@ export function applyShot(game, name) {
   const stoneAt = tileCenter(12, 5);
   game.fx.ring(stoneAt.x, stoneAt.y, 90, 'rgba(245,196,81,0.65)');
   game.fx.callout(stoneAt.x + 150, stoneAt.y - 58, 'clink! stone distraction', PALETTE.gold);
-  game.fx.callout(640, 122, 'NIGHT 8 — GHOST THE GREAT VAULT: 3 SEALS + SLUICE, NEVER SEEN', PALETTE.gold, true);
+  game.fx.callout(640, 122, 'NIGHT 12/12 — LOCKPICK + 3 SEALS + SLUICE, GHOST UNSEEN', PALETTE.gold, true);
   game.mouse = { x: tileCenter(19, 6).x, y: tileCenter(19, 6).y, inside: true };
   game.time = 33.3; // trip-beams on
   game.state = 'play';

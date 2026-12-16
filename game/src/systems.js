@@ -91,9 +91,14 @@ export class Footprints {
   constructor() { this.prints = []; this.timer = 0; }
   update(dt, player, guards, events) {
     this.timer -= dt;
-    if (player.moving && !player.crouching && player.terrain !== 'water' && this.timer <= 0) {
+    // Dust prints standing up; wet prints for seconds after canal water,
+    // even crouched — hounds read the wet trail far longer.
+    const wet = (player.wet || 0) > 0;
+    if (player.moving && player.terrain !== 'water' && this.timer <= 0
+        && (!player.crouching || wet)) {
       this.timer = player.sprinting ? 0.16 : 0.3;
-      this.prints.push({ x: player.x, y: player.y, angle: player.angle, life: 9, side: this.prints.length % 2 });
+      this.prints.push({ x: player.x, y: player.y, angle: player.angle,
+        life: wet ? 14 : 9, wet, side: this.prints.length % 2 });
     }
     for (const p of this.prints) p.life -= dt;
     this.prints = this.prints.filter(p => p.life > 0);
@@ -101,7 +106,7 @@ export class Footprints {
     for (const g of guards) {
       if (g.type !== 'hound' || g.state === 'chase') continue;
       for (const p of this.prints) {
-        if (p.life > 4 && dist(g.x, g.y, p.x, p.y) < 44) {
+        if (p.life > (p.wet ? 2 : 4) && dist(g.x, g.y, p.x, p.y) < (p.wet ? 58 : 44)) {
           if (hearNoise(g, player.x, player.y, 9999, 'scent')) events.onScent(g);
           break;
         }
@@ -109,8 +114,8 @@ export class Footprints {
     }
   }
   draw(ctx) {
-    ctx.fillStyle = 'rgba(230,205,160,0.5)';
     for (const p of this.prints) {
+      ctx.fillStyle = p.wet ? 'rgba(87,182,217,0.75)' : 'rgba(230,205,160,0.5)';
       ctx.save();
       ctx.translate(p.x + (p.side ? 5 : -5), p.y);
       ctx.rotate(p.angle);

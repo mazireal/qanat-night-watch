@@ -1,11 +1,11 @@
-# Qanat Night Watch — 8 vaults, 6 guard types, ghost every sluice unseen
+# Qanat Night Watch — 12 nights, 6 guard types, lockpick + ghost every sluice unseen
 
 [![make.fun bounty](https://make.fun/badge/best-stealth-game-20261216-1200.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
 [![rank](https://make.fun/badge/best-stealth-game-20261216-1200/mazireal/qanat-night-watch/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
 [![reward](https://make.fun/badge/best-stealth-game-20261216-1200/mazireal/qanat-night-watch/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
 
 A top-down stealth game set in the qanat water vaults of Yazd. You are the
-qanat-keeper's apprentice: over **8 nights** you slip past **6 guard types**
+qanat-keeper's apprentice: over **12 nights** you slip past **6 guard types**
 (warden, lantern-bearer, captain, sentry, runner, hound & handler), steal the
 brass seals, turn the sluice wheels, and get out before dawn — ideally as a
 ghost who was never seen.
@@ -24,7 +24,14 @@ ghost who was never seen.
 - **Cameras & trip-beams** — sweeping camera cones and blinking laser beams
   you duck under crouched; either one raises the alarm.
 - **Ghost scoring** — itemized score with never-seen and no-alarm bonuses,
-  S/A/B/C/D ranks per night, and a draft of 1 of 9 boons after every night.
+  S/A/B/C/D ranks per night, and a draft of 1 of 12 boons after every night.
+- **Lockpicking** — iron gates (nights 9-12) open by holding E; picks tick
+  audibly and pull nearby guards, Brass Picks boon halves both.
+- **Wet tracks** — canal water soaks you for 9s; wet prints show blue,
+  last longer and hounds scent them from further, even crouched.
+- **Patrol shifts** — the first alarm reverses every patrol route and
+  quickens the watch for the rest of the night.
+- **Ghost route replay** — the win report draws the exact line you walked.
 - **Feel** — synthesized WebAudio (guard footsteps you can locate by ear,
   heartbeat under detection), particles, screen shake, floating callouts.
 
@@ -43,7 +50,7 @@ P pause · R restart night · ESC campaign map · M mute.
 ## Layout
 
 - `game/` — the playable static game (no network, no build step)
-  - `game/src/levels.js` — 8 hand-built vaults, guard rosters, 9 boons
+  - `game/src/levels.js` — 12 hand-built vaults, guard rosters, 12 boons
   - `game/src/guards.js` — patrol/suspicious/chase/search brains
   - `game/src/systems.js` — stones, cameras, trip-beams, footprints
   - `game/src/world.js` — tiles, collision, line-of-sight, light

@@ -31,6 +31,7 @@ export function drawWorld(ctx, game) {
   if (world.disguise && !world.disguise.taken) drawDisguisePickup(ctx, world.disguise, time);
   for (const p of world.stonePiles) if (!p.taken) drawStonePile(ctx, p);
   for (const l of world.lanterns) drawLantern(ctx, l, time);
+  for (const g of world.gates || []) drawIronGate(ctx, g, time);
   // Crates then walls, so cover reads as solid blocks you hide behind.
   for (const k of world.crates) { const [tx, ty] = k.split(',').map(Number); drawCrate(ctx, tx * TILE, HUD_H + ty * TILE); }
   for (const k of world.walls) { const [tx, ty] = k.split(',').map(Number); drawWall(ctx, world, tx, ty); }
@@ -156,6 +157,36 @@ function drawLantern(ctx, l, time) {
   ctx.fillStyle = l.lit ? '#ffd97a' : '#4a526e'; ctx.fillRect(l.x - 4, l.y - 8, 8, 13);
   ctx.strokeStyle = '#11162a'; ctx.lineWidth = 2; ctx.strokeRect(l.x - 7, l.y - 12, 14, 22);
   if (!l.lit) label(ctx, l.x, l.y - 20, 'doused', '#8fa0c4');
+}
+function drawIronGate(ctx, g, time) {
+  const x = g.x - 20, y = g.y - 20;
+  ctx.save();
+  if (g.open) {
+    ctx.strokeStyle = 'rgba(159,176,212,0.5)'; ctx.lineWidth = 4;
+    ctx.strokeRect(x + 2, y + 2, 10, 36);
+    label(ctx, g.x, g.y - 26, 'GATE OPEN ✓', PALETTE.teal);
+    ctx.restore(); return;
+  }
+  ctx.fillStyle = '#232a42'; ctx.fillRect(x, y, 40, 40);
+  ctx.strokeStyle = '#9fb0d4'; ctx.lineWidth = 4;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(x + 6 + i * 10, y + 3); ctx.lineTo(x + 6 + i * 10, y + 37); ctx.stroke();
+  }
+  ctx.strokeStyle = '#c8d4f2'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x + 2, y + 12); ctx.lineTo(x + 38, y + 12);
+  ctx.moveTo(x + 2, y + 29); ctx.lineTo(x + 38, y + 29); ctx.stroke();
+  const pulse = 0.75 + Math.sin(time * 5) * 0.25;
+  ctx.fillStyle = PALETTE.gold; ctx.globalAlpha = pulse;
+  ctx.beginPath(); ctx.arc(g.x, g.y, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = '#3a2a00';
+  ctx.font = '900 12px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('⚿', g.x, g.y + 4);
+  label(ctx, g.x, g.y - 26, 'LOCKED GATE — hold E to pick', PALETTE.gold);
+  if (g.progress > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(g.x - 26, g.y + 24, 52, 8);
+    ctx.fillStyle = PALETTE.gold; ctx.fillRect(g.x - 26, g.y + 24, 52 * clamp(g.progress, 0, 1), 8);
+  }
+  ctx.restore();
 }
 export function label(ctx, x, y, text, color) {
   ctx.font = '800 12px system-ui, sans-serif';
@@ -294,7 +325,7 @@ export function drawHud(ctx, game) {
   ctx.fillStyle = PALETTE.teal; ctx.font = '700 16px system-ui, sans-serif';
   ctx.fillText('◎ ' + game.level.objective, 16, 54);
   ctx.fillStyle = PALETTE.dim; ctx.font = '700 12px system-ui, sans-serif';
-  ctx.fillText('8 VAULTS · 6 GUARD TYPES · CAMERAS · TRIP-BEAMS · HOUNDS · GHOST = NEVER SEEN', 16, 72);
+  ctx.fillText('12 NIGHTS · 6 GUARD TYPES · LOCKPICKS · CAMERAS · TRIP-BEAMS · HOUNDS · GHOST = NEVER SEEN', 16, 72);
 
   const stats = [
     ['SEALS', game.sealsTaken + '/' + game.level.sealsNeeded + (game.world.sluice ? (game.world.sluice.turned ? '  SLUICE ✓' : '  SLUICE ○') : ''), PALETTE.gold],

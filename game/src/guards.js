@@ -14,7 +14,7 @@ export function makeGuard(spec, index) {
     state: 'patrol', detect: 0, lastSeen: null, loseTimer: 0,
     investigate: null, searchTimer: 0, sweepPhase: index * 1.7,
     stepTimer: Math.random() * 0.4, bobPhase: index * 2.3, alertedOnce: false,
-    cone: t.cone, fov: t.fov, speed: t.speed, hear: t.hear,
+    cone: t.cone, fov: t.fov, speed: t.speed, speedMul: 1, hear: t.hear,
   };
 }
 
@@ -114,7 +114,7 @@ export function updateGuard(guard, dt, ctx) {
         guard.wait -= dt;
         guard.sweepPhase += dt * 1.4;
         guard.angle += Math.sin(guard.sweepPhase) * dt * 0.9;
-      } else if (walkToward(guard, world, wp.x, wp.y, guard.speed, dt)) {
+      } else if (walkToward(guard, world, wp.x, wp.y, guard.speed * (guard.speedMul || 1), dt)) {
         guard.waypoint = (guard.waypoint + 1) % guard.path.length;
         guard.wait = guard.type === 'runner' ? 0.25 : 0.9;
         if (guard.state === 'return' && guard.waypoint === 1) guard.state = 'patrol';
@@ -127,7 +127,7 @@ export function updateGuard(guard, dt, ctx) {
   } else if (guard.state === 'suspicious' || guard.state === 'distracted') {
     const target = guard.investigate || guard.lastSeen;
     if (target) {
-      const arrived = walkToward(guard, world, target.x, target.y, guard.speed * 1.25 + 14, dt);
+      const arrived = walkToward(guard, world, target.x, target.y, guard.speed * (guard.speedMul || 1) * 1.25 + 14, dt);
       if (arrived || dist(guard.x, guard.y, target.x, target.y) < 30) {
         guard.searchTimer += dt;
         guard.angle += dt * 1.7; // look around the noise
@@ -145,7 +145,7 @@ export function updateGuard(guard, dt, ctx) {
     }
   } else if (guard.state === 'chase') {
     const target = vis > 0 ? player : (guard.lastSeen || player);
-    walkToward(guard, world, target.x, target.y, guard.speed * 1.85 + 46, dt);
+    walkToward(guard, world, target.x, target.y, guard.speed * (guard.speedMul || 1) * 1.85 + 46, dt);
     if (guard.type === 'captain' && !guard.calledAlarm) {
       guard.calledAlarm = true;
       events.onCaptainAlarm(guard);
@@ -153,7 +153,7 @@ export function updateGuard(guard, dt, ctx) {
   } else if (guard.state === 'search') {
     const target = guard.lastSeen;
     if (target && dist(guard.x, guard.y, target.x, target.y) > 34) {
-      walkToward(guard, world, target.x, target.y, guard.speed * 1.35 + 18, dt);
+      walkToward(guard, world, target.x, target.y, guard.speed * (guard.speedMul || 1) * 1.35 + 18, dt);
     } else {
       guard.angle += dt * 2.1;
     }

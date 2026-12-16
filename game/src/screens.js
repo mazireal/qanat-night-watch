@@ -37,11 +37,11 @@ export function drawTitle(ctx, game) {
   backdrop(ctx, game.time);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.teal; ctx.font = '800 20px system-ui';
-  ctx.fillText('Y A Z D   ·   E I G H T   N I G H T S   B E F O R E   D A W N', VIEW_W / 2, 108);
+  ctx.fillText('Y A Z D   ·   T W E L V E   N I G H T S   B E F O R E   D A W N', VIEW_W / 2, 108);
   ctx.fillStyle = PALETTE.ink; ctx.font = '900 92px Georgia, serif';
   ctx.fillText('QANAT NIGHT WATCH', VIEW_W / 2, 200);
   ctx.fillStyle = PALETTE.gold; ctx.font = '900 31px system-ui';
-  ctx.fillText('8 vaults · 6 guard types · cameras · trip-beams · hounds — ghost every sluice unseen', VIEW_W / 2, 250);
+  ctx.fillText('12 nights · 6 guard types · lockpicks · cameras · trip-beams · hounds — ghost every sluice unseen', VIEW_W / 2, 250);
   ctx.fillStyle = '#dbe6ff'; ctx.font = '600 20px system-ui';
   ctx.fillText('You are the qanat-keeper’s apprentice. The water wardens locked the ledger vaults;', VIEW_W / 2, 292);
   ctx.fillText('steal the brass seals, turn the sluices, and be gone before a cone finds you.', VIEW_W / 2, 320);
@@ -72,7 +72,7 @@ export function drawTitle(ctx, game) {
   ctx.fillText('E douse lantern / turn sluice · M mute · P pause · R restart night · ESC campaign map', VIEW_W / 2, 620);
   if (game.campaign.bestTotal > 0) {
     ctx.fillStyle = PALETTE.gold; ctx.font = '800 18px system-ui';
-    ctx.fillText('Best campaign total: ' + game.campaign.bestTotal + '   ·   Nights ghosted: ' + game.campaign.ghosts + '/8', VIEW_W / 2, 662);
+    ctx.fillText('Best campaign total: ' + game.campaign.bestTotal + '   ·   Nights ghosted: ' + game.campaign.ghosts + '/12', VIEW_W / 2, 662);
   }
 }
 
@@ -80,9 +80,9 @@ export function drawCampaign(ctx, game) {
   backdrop(ctx, game.time);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.ink; ctx.font = '900 54px Georgia, serif';
-  ctx.fillText('EIGHT NIGHTS TO DAWN', VIEW_W / 2, 82);
+  ctx.fillText('TWELVE NIGHTS TO DAWN', VIEW_W / 2, 82);
   ctx.fillStyle = PALETTE.gold; ctx.font = '900 23px system-ui';
-  ctx.fillText('8 vaults · 6 guard types · 9 boons to draft · ghost every sluice unseen', VIEW_W / 2, 120);
+  ctx.fillText('12 nights · 6 guard types · 12 boons to draft · ghost every sluice unseen', VIEW_W / 2, 120);
   // The qanat channel linking the vaults.
   ctx.strokeStyle = 'rgba(87,182,217,0.75)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath();
@@ -173,7 +173,7 @@ export function drawWin(ctx, game) {
   scoreRows(ctx, r.rows, 110, 300, 500);
 
   ctx.textAlign = 'center'; ctx.fillStyle = PALETTE.gold; ctx.font = '900 24px system-ui';
-  ctx.fillText(game.levelIndex >= 7 ? 'DAWN BREAKS — THE WATER RUNS FREE' : 'DRAFT A BOON FOR TOMORROW NIGHT  (1 · 2 · 3 or click)', 925, 268);
+  ctx.fillText(game.levelIndex >= 11 ? 'DAWN BREAKS — THE WATER RUNS FREE' : 'DRAFT A BOON FOR TOMORROW NIGHT  (1 · 2 · 3 or click)', 925, 268);
   game.draftChoices.forEach((up, i) => {
     const x = 660 + i * 185, y = 292;
     const owned = game.upgrades.has(up.id);
@@ -189,11 +189,28 @@ export function drawWin(ctx, game) {
     ctx.fillStyle = PALETTE.green; ctx.font = '900 17px system-ui';
     ctx.fillText('[' + (i + 1) + ']', x + 86, y + 182);
   });
+  // Ghost route replay: the exact line you walked, drawn over the vault.
+  if (r.route && r.route.length > 2) {
+    const mx = 660, my = 500, mw = 532, mh = 44;
+    ctx.fillStyle = 'rgba(10,16,34,0.9)'; roundRect(ctx, mx, my, mw, mh, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(45,212,191,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = PALETTE.teal; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    r.route.forEach((pt, i) => {
+      const px = mx + 14 + (pt.x / VIEW_W) * (mw - 28);
+      const py = my + 6 + ((pt.y - 80) / 640) * (mh - 12);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillStyle = PALETTE.teal; ctx.font = '900 14px system-ui';
+    ctx.fillText('YOUR GHOST ROUTE', mx + 14, my + 18);
+    ctx.textAlign = 'center';
+  }
   ctx.fillStyle = PALETTE.dim; ctx.font = '700 16px system-ui';
   ctx.fillText('Boons owned: ' + ([...game.upgrades].map(id => UPGRADES.find(u => u.id === id)?.name).filter(Boolean).join(' · ') || 'none yet')
     + '    ·    Campaign total: ' + game.campaign.total, VIEW_W / 2, 560);
   ctx.fillStyle = PALETTE.green; ctx.font = '900 22px system-ui';
-  ctx.fillText(game.levelIndex >= 7 ? 'ENTER — campaign map & final tally' : 'Pick a boon to start the next night', VIEW_W / 2, 606);
+  ctx.fillText(game.levelIndex >= 11 ? 'ENTER — campaign map & final tally' : 'Pick a boon to start the next night', VIEW_W / 2, 606);
 }
 
 export function drawLose(ctx, game) {
