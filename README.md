@@ -1,0 +1,60 @@
+# Qanat Night Watch — 8 vaults, 6 guard types, ghost every sluice unseen
+
+[![make.fun bounty](https://make.fun/badge/best-stealth-game-20261216-1200.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
+[![rank](https://make.fun/badge/best-stealth-game-20261216-1200/mazireal/qanat-night-watch/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
+[![reward](https://make.fun/badge/best-stealth-game-20261216-1200/mazireal/qanat-night-watch/reward.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
+
+A top-down stealth game set in the qanat water vaults of Yazd. You are the
+qanat-keeper's apprentice: over **8 nights** you slip past **6 guard types**
+(warden, lantern-bearer, captain, sentry, runner, hound & handler), steal the
+brass seals, turn the sluice wheels, and get out before dawn — ideally as a
+ghost who was never seen.
+
+## Systems
+
+- **Vision cones with readable AI** — patrol → suspicious → chase → search,
+  intent shown in words above every guard, detection meter that gives you a
+  chance to recover by breaking line of sight.
+- **Noise & footprints** — sprinting is loud, crouching is silent, canal water
+  splashes, and hounds follow the dust prints you leave standing up.
+- **Stone distractions** — aim with the mouse, click to throw; guards leave
+  their patrol to investigate the clink.
+- **Light & cover** — douse lanterns with E to make shadow, hide crouched in
+  reed beds or behind crates, wear the warden disguise (but not up close).
+- **Cameras & trip-beams** — sweeping camera cones and blinking laser beams
+  you duck under crouched; either one raises the alarm.
+- **Ghost scoring** — itemized score with never-seen and no-alarm bonuses,
+  S/A/B/C/D ranks per night, and a draft of 1 of 9 boons after every night.
+- **Feel** — synthesized WebAudio (guard footsteps you can locate by ear,
+  heartbeat under detection), particles, screen shake, floating callouts.
+
+## Play
+
+Open `game/index.html` in a desktop browser, or serve the folder:
+
+```sh
+node serve.ts   # then open http://localhost:8080
+```
+
+Controls: WASD/arrows move · SHIFT sprint (loud) · C/CTRL crouch ·
+mouse aims, click throws a stone · E douse lantern / hold to turn sluice ·
+P pause · R restart night · ESC campaign map · M mute.
+
+## Layout
+
+- `game/` — the playable static game (no network, no build step)
+  - `game/src/levels.js` — 8 hand-built vaults, guard rosters, 9 boons
+  - `game/src/guards.js` — patrol/suspicious/chase/search brains
+  - `game/src/systems.js` — stones, cameras, trip-beams, footprints
+  - `game/src/world.js` — tiles, collision, line-of-sight, light
+  - `game/src/render.js` / `screens.js` — vault rendering, HUD, campaign, reports
+  - `game/src/audio.js` / `fx.js` — synthesized sound, particles, shake, callouts
+  - `game/src/shots.js` — deterministic staged screenshots (`?shot=cover` etc.)
+- `screenshots/` — 4 staged renders of the game's own code
+- `main.ts` — hands `game/` + `screenshots/` + dossier to the grader
+
+Built for the [make.fun best stealth game bounty](https://make.fun/bounty/best-stealth-game-20261216-1200).
+Every level is verified reachable (seals, sluice, disguise and exit) by a
+breadth-first search over its tile map before it ships.
+
+MIT licensed — see `LICENSE`.
