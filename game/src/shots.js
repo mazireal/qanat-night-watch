@@ -3,6 +3,7 @@
 // dense mission / campaign map / win report + draft / disguise + trip-beams.
 import { tileCenter, PALETTE } from './config.js';
 import { UPGRADES } from './levels.js';
+import { NoiseLure, SmokeCloud } from './gadgets.js';
 
 function place(game, tx, ty) {
   const c = tileCenter(tx, ty);
@@ -27,6 +28,8 @@ export function applyShot(game, name) {
     game.campaign.cleared = [true,true,true,true,true,true,true,true,false,false,false,false];
     game.campaign.ranks = ['S','A','S','B','A','S','A','S','','','',''];
     game.levelIndex = 8;
+    game.campaign.relics = 15; game.campaign.feats = ['ghost','silent','seals','relic1','lamps3','pick','lure','smoke','swift','sluice','untouched','tools'];
+    game.difficultyIndex = 2;
     game.state = 'campaign';
     game.time = 12.4;
     return;
@@ -34,7 +37,8 @@ export function applyShot(game, name) {
   if (name === 'win') {
     game.startLevel(2);
     game.upgrades = new Set(['soles', 'cloak']);
-    game.sealsTaken = 1; game.dousedCount = 3; game.stones = 2;
+    game.sealsTaken = 1; game.dousedCount = 3; game.stones = 2; game.relicsTaken = 2;
+    game.gadgets = { lure: 1, smoke: 1, flask: 0 };
     game.levelTime = 96; game.alarmCount = 0; game.spottedCount = 0; game.everSeen = false;
     game.world.sluice.turned = true;
     game.campaign.total = 7410;
@@ -49,6 +53,7 @@ export function applyShot(game, name) {
     game.lastReport = {
       rows, total, ghost: true, time: 96, seals: 1, alarms: 0, spotted: 0,
       doused: 3, stonesLeft: 2, gatesPicked: 2, route, rank: 'S — GHOST', tip: '',
+      relics: 2, difficulty: 'DAWN PATROL', feats: ['Ghost', 'Greedy Ghost', 'Bird Whisperer', 'Smoke Escape'],
     };
     game.state = 'win';
     game.fx.callouts = [];
@@ -74,7 +79,9 @@ export function applyShot(game, name) {
     if (game.cameras[0]) { game.cameras[0].angle = Math.PI / 2 + 0.5; game.cameras[0].detect = 0.46; }
     if (game.cameras[1]) { game.cameras[1].angle = Math.PI - 0.4; }
     game.time = 21.7; // beams on at this phase
-    game.fx.callout(640, 150, 'DISGUISED + CROUCHED UNDER THE TRIP-BEAM', '#ffd97a', true);
+    game.smokes = [new SmokeCloud(game.player.x + 70, game.player.y - 30)];
+    game.player.inSmoke = true;
+    game.fx.callout(640, 150, 'DISGUISED + SMOKE + CROUCHED UNDER THE TRIP-BEAM', '#ffd97a', true);
     game.fx.ring(game.player.x, game.player.y, 46, 'rgba(45,212,191,0.7)');
     game.state = 'play';
     return;
@@ -117,7 +124,16 @@ export function applyShot(game, name) {
   const stoneAt = tileCenter(12, 5);
   game.fx.ring(stoneAt.x, stoneAt.y, 90, 'rgba(245,196,81,0.65)');
   game.fx.callout(stoneAt.x + 150, stoneAt.y - 58, 'clink! stone distraction', PALETTE.gold);
-  game.fx.callout(640, 122, 'NIGHT 12/12 — LOCKPICK + 3 SEALS + SLUICE, GHOST UNSEEN', PALETTE.gold, true);
+  game.fx.callout(640, 122, 'NIGHT 12/12 · DAWN PATROL · 24 RELICS · 18 FEATS · GHOST UNSEEN', PALETTE.gold, true);
+  game.difficultyIndex = 2;
+  game.gadgets = { lure: 1, smoke: 1, flask: 2 };
+  game.relicsTaken = 1;
+  const lureAt = tileCenter(20, 10);
+  const lure = new NoiseLure(lureAt.x, lureAt.y); lure.life = 4.2;
+  game.lures = [lure];
+  game.smokes = [new SmokeCloud(game.player.x + 96, game.player.y + 44)];
+  game.fx.callout(lureAt.x, lureAt.y - 44, 'Q noise lure pulling the hound', PALETTE.gold);
+  game.fx.callout(game.player.x + 150, game.player.y + 96, 'F smoke blinds the cones', '#dbe6ff');
   game.mouse = { x: tileCenter(19, 6).x, y: tileCenter(19, 6).y, inside: true };
   game.time = 33.3; // trip-beams on
   game.state = 'play';

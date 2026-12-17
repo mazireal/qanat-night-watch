@@ -40,7 +40,7 @@ export function updateCamera(cam, dt, player, world, events) {
   cam.cooldown = Math.max(0, cam.cooldown - dt);
   const d = dist(cam.x, cam.y, player.x, player.y);
   const toPlayer = Math.atan2(player.y - cam.y, player.x - cam.x);
-  const seen = d < cam.cone
+  const seen = !player.inSmoke && d < cam.cone
     && Math.abs(angleDiff(toPlayer, cam.angle)) < cam.fov / 2
     && hasLineOfSight(world, cam.x, cam.y, player.x, player.y, player.crouching)
     && !(player.terrain === 'reeds' && player.crouching);

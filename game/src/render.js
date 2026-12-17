@@ -325,7 +325,7 @@ export function drawHud(ctx, game) {
   ctx.fillStyle = PALETTE.teal; ctx.font = '700 16px system-ui, sans-serif';
   ctx.fillText('◎ ' + game.level.objective, 16, 54);
   ctx.fillStyle = PALETTE.dim; ctx.font = '700 12px system-ui, sans-serif';
-  ctx.fillText('12 NIGHTS · 6 GUARD TYPES · LOCKPICKS · CAMERAS · TRIP-BEAMS · HOUNDS · GHOST = NEVER SEEN', 16, 72);
+  ctx.fillText('12 NIGHTS · 24 RELICS · 18 FEATS · 3 DIFFICULTIES · 6 GUARD TYPES · 3 GADGETS · GHOST = NEVER SEEN', 16, 72);
 
   const stats = [
     ['SEALS', game.sealsTaken + '/' + game.level.sealsNeeded + (game.world.sluice ? (game.world.sluice.turned ? '  SLUICE ✓' : '  SLUICE ○') : ''), PALETTE.gold],
@@ -348,6 +348,25 @@ export function drawHud(ctx, game) {
   if (d > 0.01) { roundRect(ctx, 845, 56, 300 * clamp(d, 0, 1), 13, 6); ctx.fill(); }
   ctx.fillStyle = PALETTE.ink; ctx.font = '900 13px system-ui';
   ctx.fillText(game.alarmCount > 0 ? 'ALARMS ' + game.alarmCount : (d > 0.38 ? 'THEY SUSPECT…' : 'UNSEEN'), 1160, 67);
+  // Gadget belt: always visible, counts and keys at a glance.
+  const belt = [
+    ['Q LURE', game.gadgets.lure, PALETTE.gold],
+    ['F SMOKE', game.gadgets.smoke, '#dbe6ff'],
+    ['G FLASK', game.gadgets.flask, '#9fd0ff'],
+    ['RELICS', game.relicsTaken + '/2', PALETTE.teal],
+    ['MODE', game.difficulty().name, PALETTE.amber],
+  ];
+  let bx = 16;
+  for (const [name, value, color] of belt) {
+    ctx.fillStyle = 'rgba(7,11,24,0.88)';
+    roundRect(ctx, bx, VIEW_H - 44, name === 'MODE' ? 168 : 118, 34, 9); ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = PALETTE.dim; ctx.font = '800 11px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText(name, bx + 10, VIEW_H - 29);
+    ctx.fillStyle = color; ctx.font = '900 17px system-ui';
+    ctx.fillText(String(value), bx + (name === 'MODE' ? 62 : 78), VIEW_H - 20);
+    bx += name === 'MODE' ? 178 : 128;
+  }
   if (game.player.disguised) {
     ctx.fillStyle = 'rgba(232,176,75,0.22)';
     roundRect(ctx, 470, 8, 272, 30, 9); ctx.fill();

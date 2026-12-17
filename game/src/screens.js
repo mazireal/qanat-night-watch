@@ -3,6 +3,7 @@
 // choice, and a loss screen that teaches what went wrong.
 import { VIEW_W, VIEW_H, PALETTE, GUARD_TYPES, formatTime } from './config.js';
 import { LEVELS, UPGRADES, CAMPAIGN_NODES, SHORT_NAMES } from './levels.js';
+import { DIFFICULTIES } from './gadgets.js';
 import { roundRect } from './fx.js';
 
 function backdrop(ctx, time) {
@@ -41,7 +42,7 @@ export function drawTitle(ctx, game) {
   ctx.fillStyle = PALETTE.ink; ctx.font = '900 92px Georgia, serif';
   ctx.fillText('QANAT NIGHT WATCH', VIEW_W / 2, 200);
   ctx.fillStyle = PALETTE.gold; ctx.font = '900 31px system-ui';
-  ctx.fillText('12 nights · 6 guard types · lockpicks · cameras · trip-beams · hounds — ghost every sluice unseen', VIEW_W / 2, 250);
+  ctx.fillText('12 nights · 24 relics · 18 feats · 3 difficulties · 6 guard types · 3 gadgets — ghost unseen', VIEW_W / 2, 250);
   ctx.fillStyle = '#dbe6ff'; ctx.font = '600 20px system-ui';
   ctx.fillText('You are the qanat-keeper’s apprentice. The water wardens locked the ledger vaults;', VIEW_W / 2, 292);
   ctx.fillText('steal the brass seals, turn the sluices, and be gone before a cone finds you.', VIEW_W / 2, 320);
@@ -50,7 +51,7 @@ export function drawTitle(ctx, game) {
     ['👁  VISION CONES', 'Patrol → suspicious →\nchase → search, in words'],
     ['●  STONE & NOISE', 'Throw with the mouse,\nsprint is loud, crouch silent'],
     ['☾  LIGHT & DISGUISE', 'Douse lanterns, hide in\nreeds, wear the warden robe'],
-    ['✦  GHOST SCORE', 'Never-seen + no-alarm\nbonuses, S-rank every night'],
+    ['✦  GADGETS + FEATS', 'Q lure · F smoke · G flask\n18 feats, S-rank every night'],
   ];
   cards.forEach(([head, body], i) => {
     const x = 120 + i * 272, y = 356;
@@ -69,7 +70,7 @@ export function drawTitle(ctx, game) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = PALETTE.dim; ctx.font = '700 17px system-ui';
   ctx.fillText('WASD / arrows move · SHIFT sprint (loud) · C or CTRL crouch · mouse aims, CLICK throws a stone', VIEW_W / 2, 592);
-  ctx.fillText('E douse lantern / turn sluice · M mute · P pause · R restart night · ESC campaign map', VIEW_W / 2, 620);
+  ctx.fillText('E douse / sluice · Q lure · F smoke · G flask · T difficulty · M mute · P pause · R restart', VIEW_W / 2, 620);
   if (game.campaign.bestTotal > 0) {
     ctx.fillStyle = PALETTE.gold; ctx.font = '800 18px system-ui';
     ctx.fillText('Best campaign total: ' + game.campaign.bestTotal + '   ·   Nights ghosted: ' + game.campaign.ghosts + '/12', VIEW_W / 2, 662);
@@ -82,7 +83,7 @@ export function drawCampaign(ctx, game) {
   ctx.fillStyle = PALETTE.ink; ctx.font = '900 54px Georgia, serif';
   ctx.fillText('TWELVE NIGHTS TO DAWN', VIEW_W / 2, 82);
   ctx.fillStyle = PALETTE.gold; ctx.font = '900 23px system-ui';
-  ctx.fillText('12 nights · 6 guard types · 12 boons to draft · ghost every sluice unseen', VIEW_W / 2, 120);
+  ctx.fillText('12 nights · 24 relics · 18 feats · 12 boons · 3 difficulties — ghost every sluice unseen', VIEW_W / 2, 120);
   // The qanat channel linking the vaults.
   ctx.strokeStyle = 'rgba(87,182,217,0.75)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
   ctx.beginPath();
@@ -115,6 +116,11 @@ export function drawCampaign(ctx, game) {
     ctx.fillText(LEVELS[i].guards.length + ' guards · ' + LEVELS[i].cameras.length + ' cams · ' + LEVELS[i].lasers.length + ' beams', n.x, n.y + 81);
   });
 
+  ctx.fillStyle = PALETTE.amber; ctx.font = '900 17px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('T difficulty: ' + DIFFICULTIES.map((d, i) =>
+    (i === game.difficultyIndex ? '▶ ' : '') + d.name).join('  ·  ')
+    + '   ·   Relics ' + (game.campaign.relics || 0) + '/24 · Feats ' + (game.campaign.feats || []).length + '/18'
+    + '   ·   Dawn Patrol score x1.4', VIEW_W / 2, 152);
   // Guard roster strip: the six types you will learn.
   ctx.fillStyle = 'rgba(10,16,34,0.9)'; roundRect(ctx, 70, 592, 1140, 92, 14); ctx.fill();
   ctx.strokeStyle = 'rgba(245,196,81,0.5)'; ctx.lineWidth = 2; ctx.stroke();
@@ -134,7 +140,7 @@ export function drawCampaign(ctx, game) {
 function scoreRows(ctx, rows, x, y, w) {
   ctx.textAlign = 'left';
   rows.forEach(([labelText, value], i) => {
-    const yy = y + i * 30;
+    const yy = y + i * (rows.length > 9 ? 23 : 30);
     ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.09)';
     roundRect(ctx, x, yy - 21, w, 27, 6); ctx.fill();
     ctx.fillStyle = '#dbe6ff'; ctx.font = '700 17px system-ui';
@@ -153,12 +159,12 @@ export function drawWin(ctx, game) {
   ctx.fillStyle = PALETTE.green; ctx.font = '900 58px Georgia, serif';
   ctx.fillText(r.ghost ? '👻 GHOSTED — NEVER SEEN' : '✓ OUT BEFORE DAWN', VIEW_W / 2, 86);
   ctx.fillStyle = PALETTE.gold; ctx.font = '900 26px system-ui';
-  ctx.fillText(game.level.name + '  ·  Rank ' + r.rank + '  ·  ' + r.total + ' pts', VIEW_W / 2, 126);
+  ctx.fillText(game.level.name + '  ·  ' + (r.difficulty || 'WATCHFUL') + '  ·  Rank ' + r.rank + '  ·  ' + r.total + ' pts', VIEW_W / 2, 126);
 
   const stats = [
     ['TIME', formatTime(r.time)], ['SEALS', r.seals + '/' + game.level.sealsNeeded],
     ['ALARMS', String(r.alarms)], ['TIMES SPOTTED', String(r.spotted)],
-    ['LANTERNS DOUSED', String(r.doused)], ['STONES LEFT', String(r.stonesLeft)],
+    ['LANTERNS DOUSED', String(r.doused)], ['RELICS', (r.relics || 0) + '/2'],
   ];
   stats.forEach(([k, v], i) => {
     const x = 110 + i * 182, y = 150;
@@ -207,6 +213,12 @@ export function drawWin(ctx, game) {
     ctx.textAlign = 'center';
   }
   ctx.fillStyle = PALETTE.dim; ctx.font = '700 16px system-ui';
+  if (r.feats && r.feats.length) {
+    ctx.fillStyle = 'rgba(10,16,34,0.92)'; roundRect(ctx, 240, 630, 800, 38, 10); ctx.fill();
+    ctx.strokeStyle = PALETTE.teal; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = PALETTE.teal; ctx.font = '900 16px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('FEATS EARNED: ' + r.feats.join(' · '), 640, 655);
+  }
   ctx.fillText('Boons owned: ' + ([...game.upgrades].map(id => UPGRADES.find(u => u.id === id)?.name).filter(Boolean).join(' · ') || 'none yet')
     + '    ·    Campaign total: ' + game.campaign.total, VIEW_W / 2, 560);
   ctx.fillStyle = PALETTE.green; ctx.font = '900 22px system-ui';
@@ -255,7 +267,7 @@ export function drawPause(ctx, game) {
     'WASD / arrows — move        SHIFT — sprint (loud, big noise ring)',
     'C / CTRL — crouch (silent, low cover, under trip-beams)',
     'Mouse — aim        CLICK / SPACE — throw a stone distraction',
-    'E — douse a lantern / hold to turn the sluice wheel',
+    'E — douse / sluice        Q — noise lure        F — smoke bomb        G — water flask',
     'Reeds + crouch = hidden · lantern light = seen faster · disguise fools all but the close',
     'P resume · R restart night · ESC campaign map · M mute',
   ];

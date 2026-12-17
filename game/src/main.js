@@ -10,6 +10,7 @@ import { drawTitle, drawCampaign, drawWin, drawLose, drawPause } from './screens
 import { Fx } from './fx.js';
 import { ensureAudio, toggleMute, sfx } from './audio.js';
 import { applyShot } from './shots.js';
+import { DIFFICULTIES, NoiseLure, SmokeCloud, WaterFlask, makeRelics, drawRelic, earnedFeats } from './gadgets.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -22,7 +23,8 @@ export class Game {
     this.level = LEVELS[0];
     this.upgrades = new Set();
     this.campaign = { unlocked: 0, cleared: Array(12).fill(false), ranks: Array(12).fill(''),
-      total: 0, bestTotal: 0, ghosts: 0 };
+      total: 0, bestTotal: 0, ghosts: 0, relics: 0, feats: [] };
+    this.difficultyIndex = 1; // WATCHFUL; T cycles QUIET / WATCHFUL / DAWN PATROL
     try {
       const saved = JSON.parse(localStorage.getItem('qanat-night-watch') || 'null');
       if (saved) this.campaign = { ...this.campaign, ...saved };
@@ -42,22 +44,38 @@ export class Game {
     try { localStorage.setItem('qanat-night-watch', JSON.stringify(this.campaign)); } catch (e) { /* ignore */ }
   }
 
+  difficulty() { return DIFFICULTIES[this.difficultyIndex]; }
+
   startLevel(index) {
     this.levelIndex = clamp(index, 0, LEVELS.length - 1);
     this.level = LEVELS[this.levelIndex];
     this.world = parseLevel(this.level);
-    this.guards = this.level.guards.map((spec, i) => makeGuard(spec, i));
+    const diff = this.difficulty();
+    this.guards = this.level.guards.map((spec, i) => {
+      const g = makeGuard(spec, i);
+      g.speedMul = diff.speedMul;
+      return g;
+    });
     this.cameras = this.level.cameras.map((spec, i) => makeCamera(spec, i));
     this.lasers = this.level.lasers.map((spec, i) => makeLaser(spec, i));
     this.player = {
       x: this.world.start.x, y: this.world.start.y, r: TUNING.playerRadius, angle: 0,
       crouching: false, sprinting: false, moving: false, disguised: false,
       terrain: 'stone', hidden: false, invulnerable: 0, stepTimer: 0,
+      detectMul: diff.detectMul, inSmoke: false,
     };
     this.stones = TUNING.startStones + (this.upgrades.has('pockets') ? 2 : 0);
     this.thrownStones = [];
+    // Gadget kit: 2 lures, 2 smoke, 2 flasks every night (+1 each with pockets).
+    const kitBonus = this.upgrades.has('pockets') ? 1 : 0;
+    this.gadgets = { lure: 2 + kitBonus, smoke: 2 + kitBonus, flask: 2 + kitBonus };
+    this.lures = []; this.smokes = []; this.flasks = [];
+    this.luresUsed = 0; this.smokeUsed = 0; this.flasksUsed = 0;
+    this.flasksDoused = 0; this.guardsLured = 0;
+    this.relics = makeRelics(this.levelIndex);
+    this.relicsTaken = 0;
     this.footprints = new Footprints();
-    this.lives = 2 + (this.upgrades.has('wind') ? 1 : 0);
+    this.lives = Math.max(0, 2 + (this.upgrades.has('wind') ? 1 : 0) + diff.livesDelta);
     this.levelTime = 0;
     this.sealsTaken = 0;
     this.alarmCount = 0;
@@ -97,9 +115,18 @@ export class Game {
       rows.push(['Iron gates lockpicked × ' + this.gatesPicked, this.gatesPicked * 200]);
     }
     rows.push(['No-kill — every guard unharmed', 300]);
+    rows.push(['Relics × ' + this.relicsTaken + '/2', this.relicsTaken * 400]);
+    rows.push(['Gadgets unspent × ' + (this.gadgets.lure + this.gadgets.smoke + this.gadgets.flask),
+      (this.gadgets.lure + this.gadgets.smoke + this.gadgets.flask) * 30]);
     rows.push(['Stones unspent × ' + this.stones, this.stones * 25]);
     if (finished) rows.push(['Swift exit bonus', Math.max(0, 500 - Math.floor(this.levelTime) * 4)]);
     rows.push(['Times spotted × ' + this.spottedCount, -this.spottedCount * 120]);
+    const diff = this.difficulty();
+    if (diff.scoreMul !== 1) {
+      const base = rows.reduce((s, [, v]) => s + v, 0);
+      rows.push([diff.name + ' difficulty ×' + diff.scoreMul,
+        Math.round(base * (diff.scoreMul - 1))]);
+    }
     return rows;
   }
 
@@ -108,14 +135,22 @@ export class Game {
     const rows = this.scoreRows(won);
     const total = Math.max(0, rows.reduce((sum, [, v]) => sum + v, 0));
     const ghost = won && !this.everSeen && this.alarmCount === 0;
+    const feats = won ? earnedFeats(this) : [];
     this.lastReport = {
       rows, total, ghost, time: this.levelTime, seals: this.sealsTaken,
       alarms: this.alarmCount, spotted: this.spottedCount, doused: this.dousedCount,
       gatesPicked: this.gatesPicked, route: this.routeTrail.slice(),
+      relics: this.relicsTaken, feats: feats.map(f => f.name),
+      difficulty: this.difficulty().name,
+      gadgetsUsed: this.luresUsed + this.smokeUsed + this.flasksUsed,
       stonesLeft: this.stones, rank: rankForScore(total, this.level.par),
       tip: this.loseTip(),
     };
     if (won) {
+      this.campaign.relics = (this.campaign.relics || 0) + this.relicsTaken;
+      const known = new Set(this.campaign.feats || []);
+      for (const f of feats) known.add(f.id);
+      this.campaign.feats = [...known];
       this.campaign.cleared[this.levelIndex] = true;
       this.campaign.ranks[this.levelIndex] = this.lastReport.rank.split(' ')[0];
       this.campaign.unlocked = Math.max(this.campaign.unlocked, Math.min(11, this.levelIndex + 1));
@@ -199,6 +234,34 @@ export class Game {
     this.stones--;
     const a = Math.atan2(this.mouse.y - this.player.y, this.mouse.x - this.player.x);
     this.thrownStones.push(new Stone(this.player.x, this.player.y, a));
+    sfx.throwStone();
+  }
+
+  useLure() {
+    if (this.state !== 'play' || this.gadgets.lure <= 0) return;
+    this.gadgets.lure--; this.luresUsed++;
+    const d = Math.min(dist(this.player.x, this.player.y, this.mouse.x, this.mouse.y), 300);
+    const a = Math.atan2(this.mouse.y - this.player.y, this.mouse.x - this.player.x);
+    const lure = new NoiseLure(this.player.x + Math.cos(a) * d, this.player.y + Math.sin(a) * d);
+    this.lures.push(lure);
+    sfx.throwStone();
+    this.fx.callout(lure.x, lure.y - 34, 'wind-up bird ticking…', PALETTE.gold);
+  }
+  useSmoke() {
+    if (this.state !== 'play' || this.gadgets.smoke <= 0) return;
+    this.gadgets.smoke--; this.smokeUsed++;
+    this.smokes.push(new SmokeCloud(this.player.x, this.player.y));
+    sfx.douse();
+    this.fx.callout(this.player.x, this.player.y - 48, 'SMOKE — cones cannot find you', '#dbe6ff', true);
+    for (const g of this.guards) {
+      if (dist(g.x, g.y, this.player.x, this.player.y) < 150) g.detect = Math.min(g.detect, 0.3);
+    }
+  }
+  useFlask() {
+    if (this.state !== 'play' || this.gadgets.flask <= 0) return;
+    this.gadgets.flask--; this.flasksUsed++;
+    const a = Math.atan2(this.mouse.y - this.player.y, this.mouse.x - this.player.x);
+    this.flasks.push(new WaterFlask(this.player.x, this.player.y, a));
     sfx.throwStone();
   }
 
@@ -313,6 +376,14 @@ export class Game {
         this.fx.callout(seal.x, seal.y - 40, 'BRASS SEAL ' + this.sealsTaken + '/' + this.level.sealsNeeded, PALETTE.gold, true);
       }
     }
+    for (const relic of this.relics) {
+      if (!relic.taken && dist(p.x, p.y, relic.x, relic.y) < 30) {
+        relic.taken = true; this.relicsTaken++;
+        sfx.seal(); this.fx.sparks(relic.x, relic.y);
+        this.fx.callout(relic.x, relic.y - 42,
+          'RELIC ' + this.relicsTaken + '/2 — ' + relic.name + ' +400', PALETTE.teal, true);
+      }
+    }
     if (this.world.disguise && !this.world.disguise.taken
         && dist(p.x, p.y, this.world.disguise.x, this.world.disguise.y) < 32) {
       this.world.disguise.taken = true; p.disguised = true;
@@ -326,6 +397,37 @@ export class Game {
         this.fx.callout(pile.x, pile.y - 36, '+3 stones', '#cfe0ff');
       }
     }
+
+    // --- gadgets: lure ticks pull patrols, smoke blinds, flasks douse ---
+    for (const lure of this.lures) {
+      const before = lure.lured;
+      lure.update(dt, this.guards, {
+        onLureTick: l => { sfx.step(false); this.fx.ring(l.x, l.y, 90, 'rgba(245,196,81,0.55)'); },
+        onLureChirp: l => {
+          sfx.seal(); this.fx.ring(l.x, l.y, 170, 'rgba(245,196,81,0.8)');
+          this.fx.callout(l.x, l.y - 40, 'CHIRP! every ear turns', PALETTE.gold, true);
+        },
+      });
+      this.guardsLured += lure.lured - before;
+    }
+    this.lures = this.lures.filter(l => !l.done);
+    this.smokes = this.smokes.filter(c => c.update(dt));
+    p.inSmoke = this.smokes.some(c => c.hides(p.x, p.y));
+    if (p.inSmoke) p.hidden = true;
+    for (const flask of this.flasks) {
+      flask.update(dt, this.world, {
+        onFlaskSplash: (f, doused) => {
+          this.flasksDoused += doused; this.dousedCount += doused;
+          sfx.splash(); this.fx.splash(f.x, f.y);
+          this.fx.ring(f.x, f.y, 138, 'rgba(87,182,217,0.6)');
+          this.fx.callout(f.x, f.y - 42,
+            doused ? 'FLASK — ' + doused + ' lantern(s) doused' : 'flask splashes, no lantern near',
+            '#9fd0ff', doused > 0);
+          for (const g of this.guards) hearNoise(g, f.x, f.y, 120, 'splash');
+        },
+      });
+    }
+    this.flasks = this.flasks.filter(f => !f.done || f.age < 1);
 
     // --- systems + guards ---
     const events = this.guardEvents();
@@ -413,11 +515,15 @@ export class Game {
           g.state === 'chase' ? 'rgba(255,90,90,0.8)' : 'rgba(245,196,81,0.55)');
       }
       drawCamerasAndLasers(ctx, this);
+      for (const relic of this.relics) drawRelic(ctx, relic, this.time);
+      for (const lure of this.lures) lure.draw(ctx, this.time);
+      for (const flask of this.flasks) flask.draw(ctx);
       for (const s of this.thrownStones) {
         ctx.fillStyle = '#dbe6ff'; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); ctx.fill();
       }
       for (const g of this.guards) drawGuard(ctx, g, this.time, this.upgrades.has('ears') || g.state !== 'patrol');
       drawPlayer(ctx, this.player, this.time);
+      for (const cloud of this.smokes) cloud.draw(ctx, this.time);
       drawAimLine(ctx, this);
       // Context prompt, always where the action is.
       const p = this.player;
@@ -445,6 +551,12 @@ export class Game {
     if (down) this.keys.add(k); else this.keys.delete(k);
     if (!down) return;
     if (k === 'm') { const muted = toggleMute(); this.fx.callout(VIEW_W / 2, 120, muted ? 'sound off' : 'sound on', '#dbe6ff'); return; }
+    if (k === 't' && (this.state === 'title' || this.state === 'campaign')) {
+      this.difficultyIndex = (this.difficultyIndex + 1) % DIFFICULTIES.length;
+      sfx.ui();
+      this.fx.callout(VIEW_W / 2, 150, 'DIFFICULTY — ' + this.difficulty().name, PALETTE.gold, true);
+      return;
+    }
     if (this.state === 'title' && (k === 'enter' || k === ' ')) { this.state = 'campaign'; sfx.ui(); return; }
     if (this.state === 'campaign') {
       if (k === 'enter' || k === ' ') { this.startLevel(this.levelIndex); return; }
@@ -467,6 +579,9 @@ export class Game {
       if (k === 'escape') { this.state = 'campaign'; return; }
       if (k === 'r') { this.startLevel(this.levelIndex); return; }
       if (k === ' ' && this.state === 'play') this.throwStone();
+      if (k === 'q' && this.state === 'play') this.useLure();
+      if (k === 'f' && this.state === 'play') this.useSmoke();
+      if (k === 'g' && this.state === 'play') this.useFlask();
     }
   }
   onClick(x, y) {

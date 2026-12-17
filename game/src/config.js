@@ -1,5 +1,5 @@
 // Qanat Night Watch — shared constants, palette and tuning for every system.
-export const GAME_TITLE = 'Qanat Night Watch: 12 nights, 6 guard types, lockpick + ghost every sluice unseen';
+export const GAME_TITLE = 'Qanat Night Watch: 12 nights, 24 relics, 18 feats, 3 difficulties, lure+smoke+flask gadgets, ghost unseen';
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
 export const HUD_H = 80;

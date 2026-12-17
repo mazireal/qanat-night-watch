@@ -1,4 +1,4 @@
-# Qanat Night Watch — 12 nights, 6 guard types, lockpick + ghost every sluice unseen
+# Qanat Night Watch — 12 nights, 24 relics, 18 feats, 3 difficulties, lure+smoke+flask gadgets, ghost unseen
 
 [![make.fun bounty](https://make.fun/badge/best-stealth-game-20261216-1200.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
 [![rank](https://make.fun/badge/best-stealth-game-20261216-1200/mazireal/qanat-night-watch/rank.svg)](https://make.fun/bounty/best-stealth-game-20261216-1200)
@@ -11,6 +11,15 @@ brass seals, turn the sluice wheels, and get out before dawn — ideally as a
 ghost who was never seen.
 
 ## Systems
+
+- **3 gadgets (Q/F/G)** — wind-up noise lure pulls patrols for 6s then chirps,
+  smoke bomb blinds vision cones and cameras for 6s, water flask douses
+  lanterns from range; 2 of each per night, unspent gadgets score.
+- **3 difficulties (T)** — Quiet / Watchful / Dawn Patrol change detection
+  speed, patrol speed, chances and score multiplier (x0.85 / x1.0 / x1.4).
+- **24 relics + 18 feats** — two optional relics hide in every night (+400
+  each); named feats (Ghost, Greedy Ghost, Bird Whisperer, Smoke Escape...)
+  are earned on the win report and accumulate on the campaign map.
 
 - **Vision cones with readable AI** — patrol → suspicious → chase → search,
   intent shown in words above every guard, detection meter that gives you a

@@ -21,6 +21,7 @@ export function makeGuard(spec, index) {
 // How visible is the player to this guard right now? 0 = unseen, 1 = point blank.
 export function visibilityOf(guard, player, world, guards, upgrades) {
   const d = dist(guard.x, guard.y, player.x, player.y);
+  if (player.inSmoke && d > 44) return 0; // smoke swallows the silhouette
   let range = guard.cone;
   if (player.crouching) range *= 0.78;
   if (player.disguised && !upgrades.has('mask')) range *= 0.34;
@@ -75,7 +76,7 @@ function walkToward(guard, world, tx, ty, speed, dt) {
 export function updateGuard(guard, dt, ctx) {
   const { player, world, guards, upgrades, events } = ctx;
   const vis = visibilityOf(guard, player, world, guards, upgrades);
-  const fillRate = TUNING.detectFill * (upgrades.has('cloak') ? 0.65 : 1);
+  const fillRate = TUNING.detectFill * (upgrades.has('cloak') ? 0.65 : 1) * (player.detectMul || 1);
   if (vis > 0) {
     guard.detect = clamp(guard.detect + vis * fillRate * dt, 0, 1);
     guard.lastSeen = { x: player.x, y: player.y };
